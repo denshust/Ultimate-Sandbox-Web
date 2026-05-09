@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>God Mode Geometry Sandbox</title>
+    <style>
+        :root {
+            --primary: #00ffcc;
+            --bg-glass: rgba(10, 15, 20, 0.85);
+        }
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background-color: #000;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #eee; user-select: none;
+        }
+        canvas { display: block; }
+        
+        #hint {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.6); font-size: 14px; letter-spacing: 2px;
+            pointer-events: none; animation: pulse 2s infinite alternate; text-align: center;
+            text-shadow: 0 0 10px #000;
+        }
+
+        /* Мега-панель */
+        #settingsOverlay {
+            position: absolute; top: 50%; left: 10px; transform: translateY(-50%);
+            background: var(--bg-glass); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px);
+            border: 1px solid rgba(0, 255, 204, 0.4); border-radius: 12px;
+            padding: 20px; width: 380px; max-height: 95vh; overflow-y: auto;
+            box-shadow: 0 10px 50px rgba(0, 0, 0, 0.9), 0 0 40px rgba(0, 255, 204, 0.15);
+            opacity: 0; visibility: hidden; transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+            z-index: 100;
+        }
+        #settingsOverlay.active { opacity: 1; visibility: visible; left: 20px; }
+        
+        /* Скролбар */
+        #settingsOverlay::-webkit-scrollbar { width: 6px; }
+        #settingsOverlay::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 3px; }
+        #settingsOverlay::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); }
+
+        h2 { margin: 0 0 10px 0; font-size: 18px; letter-spacing: 4px; color: var(--primary); text-transform: uppercase; text-align: center; text-shadow: 0 0 15px rgba(0,255,204,0.6); }
+        .section-title { font-size: 12px; color: #fff; text-transform: uppercase; letter-spacing: 2px; margin: 20px 0 10px 0; border-bottom: 2px solid rgba(0,255,204,0.3); padding-bottom: 3px; font-weight: bold; text-align: center; background: linear-gradient(90deg, transparent, rgba(0,255,204,0.1), transparent); }
+        
+        .control-group { margin-bottom: 12px; background: rgba(0,0,0,0.3); padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.05); }
+        .control-group label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; opacity: 0.9; }
+        .val-display { color: var(--primary); font-weight: bold; font-family: monospace; font-size: 13px; }
+        
+        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 14px; width: 14px; border-radius: 50%; background: var(--primary); cursor: pointer; margin-top: -5px; box-shadow: 0 0 10px var(--primary); border: 2px solid #fff; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; background: rgba(255, 255, 255, 0.2); border-radius: 2px; }
+
+        select { width: 100%; padding: 8px; background: rgba(0,0,0,0.8); color: var(--primary); border: 1px solid rgba(0,255,204,0.5); border-radius: 4px; outline: none; font-size: 13px; font-weight: bold; cursor: pointer; }
+        select option { background: #111; color: #fff; }
+        
+        .checkbox-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .checkbox-group { display: flex; align-items: center; justify-content: space-between; font-size: 12px; background: rgba(0,0,0,0.3); padding: 8px; border-radius: 6px; cursor: pointer; border: 1px solid rgba(255,255,255,0.05); }
+        .checkbox-group input { cursor: pointer; accent-color: var(--primary); width: 16px; height: 16px; }
+        
+        .btn-random { width: 100%; padding: 12px; margin-top: 20px; background: rgba(0,255,204,0.1); border: 2px solid var(--primary); color: #fff; border-radius: 6px; cursor: pointer; text-transform: uppercase; letter-spacing: 2px; font-weight: bold; transition: all 0.2s; text-shadow: 0 0 5px #000; }
+        .btn-random:hover { background: var(--primary); color: #000; box-shadow: 0 0 20px var(--primary); transform: translateY(-2px); }
+
+        @keyframes pulse { from { opacity: 0.3; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div id="hint"><strong>P</strong>: Меню Бога • <strong>ЛКМ</strong>: Активація Формації • <strong>Коліщатко</strong>: Зум</div>
+
+    <div id="settingsOverlay">
+        <h2>Божественний Пульт</h2>
+        
+        <div class="section-title">Геометрія та Матерія</div>
+        <div class="control-group">
+            <label>Форма <select id="shapeType" style="width: 60%;">
+                <option value="60">Кільця (Кола)</option>
+                <option value="3">Трикутники</option>
+                <option value="4">Квадрати</option>
+                <option value="5">Пентагони</option>
+                <option value="6">Гексагони</option>
+            </select></label>
+        </div>
+        <div class="control-group">
+            <label>Кількість <span class="val-display" id="v-count">60</span></label>
+            <input type="range" id="count" min="5" max="300" value="60">
+        </div>
+        <div class="control-group">
+            <label>Мін. Розмір <span class="val-display" id="v-minSize">40</span></label>
+            <input type="range" id="minSize" min="5" max="200" value="40">
+        </div>
+        <div class="control-group">
+            <label>Макс. Розмір <span class="val-display" id="v-maxSize">150</span></label>
+            <input type="range" id="maxSize" min="10" max="400" value="150">
+        </div>
+        <div class="control-group">
+            <label>Товщина ліній <span class="val-display" id="v-thickness">2.0</span></label>
+            <input type="range" id="thickness" min="0.5" max="10" step="0.5" value="2.0">
+        </div>
+
+        <div class="section-title">Шикування (Натиснутий ЛКМ)</div>
+        <div class="control-group">
+            <label>Тип Формації <select id="alignType" style="width: 55%;">
+                <option value="z">Тунель (Вісь Z)</option>
+                <option value="y">Башта (Вісь Y)</option>
+                <option value="x">Стіна (Вісь X)</option>
+                <option value="sphere">Сфера (3D Глобус)</option>
+                <option value="vortex">Торнадо (Спіраль)</option>
+            </select></label>
+        </div>
+        <div class="control-group">
+            <label>Масштаб Формації (Відстань) <span class="val-display" id="v-spacing">40</span></label>
+            <input type="range" id="spacing" min="0" max="200" value="40">
+        </div>
+        <div class="control-group">
+            <label>Плавність переходу <span class="val-display" id="v-morphSpeed">0.05</span></label>
+            <input type="range" id="morphSpeed" min="0.01" max="0.3" step="0.01" value="0.05">
+        </div>
+
+        <div class="section-title">Аномалії та Викривлення</div>
+        <div class="control-group">
+            <label>Амплітуда Хвиль <span class="val-display" id="v-waveAmp">5</span></label>
+            <input type="range" id="waveAmp" min="0" max="100" value="5">
+        </div>
+        <div class="control-group">
+            <label>Кількість кутів хвилі <span class="val-display" id="v-waveCount">4</span></label>
+            <input type="range" id="waveCount" min="1" max="20" value="4">
+        </div>
+        <div class="control-group">
+            <label>Швидкість Хвиль <span class="val-display" id="v-waveSpeed">5.0</span></label>
+            <input type="range" id="waveSpeed" min="0" max="20" step="0.5" value="5.0">
+        </div>
+        <div class="control-group">
+            <label>Ритм дихання (Пульсація) <span class="val-display" id="v-pulseAmp">0</span></label>
+            <input type="range" id="pulseAmp" min="0" max="100" value="0">
+        </div>
+
+        <div class="section-title">Фізика Камери та Оптика</div>
+        <div class="control-group">
+            <label>Хаос (Власне обертання) <span class="val-display" id="v-chaosSpeed">1.0</span></label>
+            <input type="range" id="chaosSpeed" min="0" max="10" step="0.1" value="1.0">
+        </div>
+        <div class="control-group">
+            <label>FOV (Кут огляду перспективи) <span class="val-display" id="v-fov">800</span></label>
+            <input type="range" id="fov" min="100" max="3000" value="800">
+        </div>
+        <div class="control-group">
+            <label>Інтенсивність Шлейфу <span class="val-display" id="v-trail">0.25</span></label>
+            <input type="range" id="trail" min="0" max="1" step="0.05" value="0.25">
+        </div>
+        <div class="control-group">
+            <label>Блюр / Світіння <span class="val-display" id="v-glow">1.5</span></label>
+            <input type="range" id="glow" min="0" max="8" step="0.1" value="1.5">
+        </div>
+        <div class="control-group">
+            <label>Палітра Кольорів <select id="palette" style="width: 50%;">
+                <option value="rainbow">Райдуга</option>
+                <option value="cyber">Кіберпанк</option>
+                <option value="bismuth">Вісмут</option>
+                <option value="inferno">Інферно</option>
+                <option value="matrix">Матриця</option>
+                <option value="ghost">Привид (ЧБ)</option>
+            </select></label>
+        </div>
+
+        <div class="checkbox-grid">
+            <label class="checkbox-group">Авто-оберт <input type="checkbox" id="autoRotate" checked></label>
+            <label class="checkbox-group">М'які кінці <input type="checkbox" id="roundCaps" checked></label>
+            <label class="checkbox-group">Інверс X <input type="checkbox" id="invertX"></label>
+            <label class="checkbox-group">Інверс Y <input type="checkbox" id="invertY"></label>
+        </div>
+        
+        <button class="btn-random" onclick="randomizeAll()">💥 ЗЛАМАТИ РЕАЛЬНІСТЬ 💥</button>
+    </div>
+
+    <canvas id="c"></canvas>
+
+    <script>
+        const canvas = document.getElementById('c');
+        const ctx = canvas.getContext('2d');
+        const ui = document.getElementById('settingsOverlay');
+        
+        let w, h, cx, cy;
+        function resize() {
+            w = canvas.width = window.innerWidth;
+            h = canvas.height = window.innerHeight;
+            cx = w / 2; cy = h / 2;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // --- КОНФІГУРАЦІЯ МЕГА СЕНДБОКСУ ---
+        const cfg = {
+            shapeType: 60, count: 60, minSize: 40, maxSize: 150, thickness: 2.0,
+            alignType: 'z', spacing: 40, morphSpeed: 0.05,
+            waveAmp: 5, waveCount: 4, waveSpeed: 5.0, pulseAmp: 0,
+            chaosSpeed: 1.0, fov: 800, trail: 0.25, glow: 1.5, palette: 'rainbow',
+            autoRotate: true, roundCaps: true, invertX: false, invertY: false
+        };
+
+        const inputs = document.querySelectorAll('input, select');
+        inputs.forEach(el => {
+            el.addEventListener('input', (e) => {
+                let val = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+                if(e.target.type === 'range' || e.target.id === 'shapeType') val = parseFloat(val);
+                cfg[e.target.id] = val;
+                
+                let display = document.getElementById(`v-${e.target.id}`);
+                if(display) display.innerText = val;
+
+                // Перезапуск масиву тільки якщо змінилась кількість або базові розміри
+                if(['count', 'minSize', 'maxSize'].includes(e.target.id)) initShapes();
+            });
+        });
+
+        let shapes = [];
+        let time = 0;
+        let autoTheta = 0;
+        let isDown = false;
+        let morph = 0; 
+
+        let mouseX = 0, mouseY = 0;
+        let camX = 0, camY = 0;
+        let zoom = 0, targetZoom = 0;
+
+        window.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'p') ui.classList.toggle('active'); });
+        window.addEventListener('mousedown', () => isDown = true);
+        window.addEventListener('mouseup', () => isDown = false);
+        window.addEventListener('mousemove', e => {
+            mouseX = (e.clientX - cx) * 0.003;
+            mouseY = (e.clientY - cy) * 0.003;
+        });
+        window.addEventListener('wheel', e => {
+            targetZoom += e.deltaY * 0.8;
+            if(targetZoom < -cfg.fov*2) targetZoom = -cfg.fov*2;
+            if(targetZoom > 5000) targetZoom = 5000;
+        });
+
+        window.randomizeAll = function() {
+            document.querySelectorAll('input[type=range]').forEach(el => {
+                let min = parseFloat(el.min), max = parseFloat(el.max);
+                let randVal = Math.random() * (max - min) + min;
+                if(el.step === "1" || !el.step) randVal = Math.floor(randVal);
+                
+                // Легке корегування, щоб не все виглядало як повна каша завжди
+                if(el.id === 'trail' && Math.random() > 0.5) randVal = 0.25; 
+                if(el.id === 'morphSpeed') randVal = (Math.random() * 0.1) + 0.02;
+
+                el.value = randVal;
+                cfg[el.id] = randVal;
+                let display = document.getElementById(`v-${el.id}`);
+                if(display) display.innerText = typeof randVal === 'number' && randVal % 1 !== 0 ? randVal.toFixed(2) : randVal;
+            });
+
+            // Рандомізація селектів (крім форми, залишаємо для геометрії)
+            const selects = ['alignType', 'palette', 'shapeType'];
+            selects.forEach(id => {
+                let sel = document.getElementById(id);
+                let opts = sel.options;
+                let randIdx = Math.floor(Math.random() * opts.length);
+                sel.selectedIndex = randIdx;
+                cfg[id] = isNaN(opts[randIdx].value) ? opts[randIdx].value : parseFloat(opts[randIdx].value);
+            });
+
+            initShapes();
+        };
+
+        function initShapes() {
+            shapes = [];
+            let phi = Math.PI * (3 - Math.sqrt(5)); // Золотий кут для рівномірної сфери
+
+            for (let i = 0; i < cfg.count; i++) {
+                // Координати для сфери Фібоначчі
+                let ySphere = 1 - (i / (cfg.count - 1)) * 2; 
+                let radiusAtY = Math.sqrt(1 - ySphere * ySphere);
+                let theta = phi * i;
+
+                shapes.push({
+                    index: i,
+                    baseRadius: cfg.minSize + Math.random() * (cfg.maxSize - cfg.minSize),
+                    hueOffset: i * (360 / cfg.count),
+                    baseRx: Math.random() * Math.PI * 2,
+                    baseRy: Math.random() * Math.PI * 2,
+                    baseRz: Math.random() * Math.PI * 2,
+                    vx: (Math.random() - 0.5) * 0.02,
+                    vy: (Math.random() - 0.5) * 0.02,
+                    vz: (Math.random() - 0.5) * 0.02,
+                    
+                    // Цільові координати для специфічних формацій
+                    sphereX: Math.cos(theta) * radiusAtY,
+                    sphereY: ySphere,
+                    sphereZ: Math.sin(theta) * radiusAtY
+                });
+            }
+        }
+
+        function rotate3D(x, y, z, pitch, roll, yaw) {
+            let cX = Math.cos(pitch), sX = Math.sin(pitch);
+            let cY = Math.cos(roll), sY = Math.sin(roll);
+            let cZ = Math.cos(yaw), sZ = Math.sin(yaw);
+
+            let y1 = y * cX - z * sX; let z1 = y * sX + z * cX;
+            let x1 = x * cY + z1 * sY; let z2 = -x * sY + z1 * cY;
+            let x2 = x1 * cZ - y1 * sZ; let y2 = x1 * sZ + y1 * cZ;
+            return { x: x2, y: y2, z: z2 };
+        }
+
+        function getColor(h, alpha) {
+            if (cfg.palette === 'cyber') return `hsla(${(h % 360 > 180 ? 315 : 190)}, 100%, 60%, ${alpha})`;
+            if (cfg.palette === 'bismuth') return `hsla(${Math.floor(h / 30) * 30 % 360}, 100%, 55%, ${alpha})`;
+            if (cfg.palette === 'inferno') return `hsla(${(h * 0.4) % 60}, 100%, ${50 + Math.sin(h*0.1)*20}%, ${alpha})`;
+            if (cfg.palette === 'matrix') return `hsla(120, 100%, ${(h % 100 > 60 ? 70 : 40)}%, ${alpha})`;
+            if (cfg.palette === 'ghost') return `hsla(200, 10%, ${40 + Math.sin(h*0.05)*40}%, ${alpha})`;
+            return `hsla(${h % 360}, 100%, 65%, ${alpha})`; // rainbow
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.fillStyle = `rgba(2, 3, 8, ${1 - cfg.trail})`; 
+            ctx.fillRect(0, 0, w, h);
+            ctx.globalCompositeOperation = 'screen';
+
+            ctx.lineCap = cfg.roundCaps ? 'round' : 'butt';
+            ctx.lineJoin = cfg.roundCaps ? 'round' : 'miter';
+
+            time += 0.01 * cfg.chaosSpeed;
+            zoom += (targetZoom - zoom) * 0.1;
+
+            let targetMorph = isDown ? 1 : 0;
+            morph += (targetMorph - morph) * cfg.morphSpeed;
+
+            if (cfg.autoRotate) autoTheta += 0.003 * cfg.chaosSpeed;
+            
+            let mX = cfg.invertX ? -mouseX : mouseX;
+            let mY = cfg.invertY ? -mouseY : mouseY;
+
+            camX += ((mX + autoTheta) - camX) * 0.08;
+            camY += (mY - camY) * 0.08;
+
+            // Розрахунок позицій для Z-сортування
+            shapes.forEach(r => {
+                let tX = 0, tY = 0, tZ = 0;
+                let linearOffset = (r.index - cfg.count/2) * cfg.spacing;
+
+                if(cfg.alignType === 'x') tX = linearOffset;
+                if(cfg.alignType === 'y') tY = linearOffset;
+                if(cfg.alignType === 'z') tZ = linearOffset;
+                if(cfg.alignType === 'sphere') {
+                    tX = r.sphereX * (cfg.spacing * cfg.count * 0.15);
+                    tY = r.sphereY * (cfg.spacing * cfg.count * 0.15);
+                    tZ = r.sphereZ * (cfg.spacing * cfg.count * 0.15);
+                }
+                if(cfg.alignType === 'vortex') {
+                    let angle = r.index * 0.4;
+                    let radius = r.index * cfg.spacing * 0.1;
+                    tX = Math.cos(angle) * radius;
+                    tZ = Math.sin(angle) * radius;
+                    tY = linearOffset * 0.8;
+                }
+
+                r.targetX = tX; r.targetY = tY; r.targetZ = tZ;
+
+                let centerCam = rotate3D(tX * morph, tY * morph, tZ * morph, camY, camX, 0);
+                r.sortZ = centerCam.z + zoom;
+            });
+            
+            shapes.sort((a, b) => b.sortZ - a.sortZ);
+
+            shapes.forEach(r => {
+                r.baseRx += r.vx * cfg.chaosSpeed;
+                r.baseRy += r.vy * cfg.chaosSpeed;
+                r.baseRz += r.vz * cfg.chaosSpeed;
+
+                // В режимі 'sphere' та 'vortex' фігури орієнтуються назовні
+                let currentRx = r.baseRx * (1 - morph);
+                let currentRy = r.baseRy * (1 - morph);
+
+                let segments = cfg.shapeType;
+                let pathPoints = [];
+
+                // Пульсація
+                let activeRadius = r.baseRadius + Math.sin(time * 5 + r.index) * cfg.pulseAmp;
+                if(activeRadius < 1) activeRadius = 1;
+
+                for (let j = 0; j <= segments; j++) {
+                    let angleOffset = segments < 10 ? (Math.PI / segments) : 0;
+                    let angle = (j / segments) * Math.PI * 2 + angleOffset;
+
+                    let x = activeRadius * Math.cos(angle);
+                    let y = activeRadius * Math.sin(angle);
+                    let z = 0;
+
+                    // Хвилі
+                    if (cfg.waveAmp > 0) {
+                        let wave = Math.sin(angle * cfg.waveCount + time * cfg.waveSpeed + r.index) * cfg.waveAmp;
+                        x += wave * Math.cos(angle);
+                        y += wave * Math.sin(angle);
+                    }
+
+                    // Обертання локальне
+                    let p1 = rotate3D(x, y, z, currentRx, currentRy, r.baseRz);
+
+                    // Переміщення в просторі (Шикування)
+                    p1.x += r.targetX * morph;
+                    p1.y += r.targetY * morph;
+                    p1.z += r.targetZ * morph;
+
+                    // Глобальна камера і Зум
+                    let p2 = rotate3D(p1.x, p1.y, p1.z, camY, camX, 0);
+                    p2.z += zoom;
+                    
+                    pathPoints.push(p2);
+                }
+
+                let distToCamera = cfg.fov + r.sortZ;
+                if (distToCamera < 10) return; // Відсікання того, що врізається в очі
+
+                let fadeAlpha = Math.min(1, distToCamera / 150);
+
+                ctx.beginPath();
+                for (let j = 0; j < pathPoints.length; j++) {
+                    let p = pathPoints[j];
+                    let scale = cfg.fov / (cfg.fov + p.z);
+                    if (scale < 0) scale = 0.001; 
+
+                    let screenX = cx + p.x * scale;
+                    let screenY = cy + p.y * scale;
+
+                    if (j === 0) ctx.moveTo(screenX, screenY);
+                    else ctx.lineTo(screenX, screenY);
+                }
+
+                let globalScale = cfg.fov / distToCamera;
+                let hue = time * 50 + r.hueOffset;
+                
+                // Блюр
+                if(cfg.glow > 0) {
+                    ctx.strokeStyle = getColor(hue, 0.15 * fadeAlpha);
+                    ctx.lineWidth = cfg.thickness * cfg.glow * 6 * globalScale;
+                    ctx.stroke();
+                }
+
+                // Основна лінія
+                ctx.strokeStyle = getColor(hue, 0.9 * fadeAlpha);
+                ctx.lineWidth = cfg.thickness * globalScale;
+                ctx.stroke();
+            });
+        }
+
+        initShapes();
+        animate();
+    </script>
+</body>
+</html>
